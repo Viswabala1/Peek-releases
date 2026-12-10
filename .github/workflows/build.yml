@@ -1,0 +1,89 @@
+# Builds Peek for Mac and Windows from the private Peek repository and publishes a release here.
+# Runs here (a public repository) so the builds don't use up private-repository Actions minutes.
+#
+# Start a build by changing release.json (the "ref" to build), or by hand from the Actions tab.
+# Needs two repository secrets:
+#   PEEK_CODE_TOKEN            a fine-grained token with read access to Viswabala1/Peek (Contents: read-only)
+#   TAURI_SIGNING_PRIVATE_KEY  the update-signing key, so installed apps trust the update
+name: Build Peek
+
+on:
+  push:
+    branches: [main]
+    paths: [release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-peek
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - os: windows-latest
+            args: ""
+            targets: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read what to build
+        id: rel
+        shell: bash
+        run: echo "ref=$(jq -r '.ref // "main"' release.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Get the Peek code
+        uses: actions/checkout@v4
+        with:
+          repository: Viswabala1/Peek
+          token: ${{ secrets.PEEK_CODE_TOKEN }}
+          ref: ${{ steps.rel.outputs.ref }}
+          path: app
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install the Tauri build tool
+        working-directory: app
+        run: npm ci
+
+      - name: Build and publish
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: app
+          tauriScript: npm run tauri
+          args: ${{ matrix.args }}
+          tagName: v__VERSION__
+          releaseName: Peek __VERSION__
+          releaseBody: |
+            **Mac:** download the `.dmg`, drag Peek to Applications, then run this once in Terminal (the app isn't signed yet):
+            `xattr -cr /Applications/Peek.app`
+
+            **Windows:** download the `-setup.exe` and run it. If Windows warns you, click "More info" then "Run anyway".
+
+            Already have Peek? It updates itself; nothing to download.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
