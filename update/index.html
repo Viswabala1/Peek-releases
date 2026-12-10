@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="peek-version" content="0.5.0">
+<meta name="peek-version" content="0.6.0">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Peek</title>
 <script>if(window.peekNative){document.documentElement.classList.add("app",window.peekNative.mode==="setup"?"setup":"ovl")}</script>
@@ -586,7 +586,7 @@ function wireCap(b,onSave){const tabs=[...b.querySelectorAll('.kind')],tas=[...b
   tabs.forEach(x=>x.onclick=()=>{show(x.dataset.k);typeFace(x.dataset.k)});
   tas.forEach(ta=>{ta.addEventListener('input',()=>typeFace(ta.dataset.t));ta.oninput=()=>{capAt=Date.now();capLen=tas.reduce((n,x)=>n+x.value.length,0);ta.style.height='auto';ta.style.height=Math.min(180,ta.scrollHeight+2)+'px';const tb=b.querySelector('.kind[data-k="'+ta.dataset.t+'"]');tb.classList.toggle('has',!!ta.value.trim());placeBubble()};
     ta.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();onSave()}if(e.key==='Escape')closeBubble()}});
-  setTimeout(()=>{const on=b.querySelector('textarea.on');on&&on.focus({preventScroll:true})},120)}
+  setTimeout(()=>{if(NATIVE&&NATIVE.focus)NATIVE.focus();const on=b.querySelector('textarea.on');on&&on.focus({preventScroll:true})},120)}
 /* end-of-day and quick capture both start in "listening"; the face changes as soon as you write */
 function readCap(b){const out=[];b.querySelectorAll('textarea[data-t]').forEach(ta=>{const t=ta.value.trim();if(t)out.push({type:ta.dataset.t,text:t})});const sh=b.querySelector('[data-share]');return{items:out,share:!!(sh&&sh.checked)}}
 const WIT={
@@ -732,6 +732,8 @@ const CHECK={
   night:()=>{const nm=S.team&&S.team.me?', '+esc(S.team.me.split(' ')[0]):'',L=[['Good night',sleepNow,1],['Still working',()=>{D.nightNext=Date.now()+60*6e4;save();swapBubble('<div class="bt">One more hour, then.</div><p>I\'ll ask again at '+new Date(D.nightNext).toTimeString().slice(0,5)+'.</p>',null);setTimeout(closeBubble,2200)}]];
     setTimeout(()=>{if(bub&&bub.dataset.k==='night')sleepNow()},30000);
     return[head('moon','Good night'+nm+'.')+'<p>It\'s past '+fmt12(S.nightAt)+', so I\'m off to bed. I\'ll be back when you open your laptop tomorrow.</p>'+btns(L),b=>{b.dataset.k='night';wireBtns(b,L)}]},
+  newapp:()=>{const L=[['Get it',()=>{NATIVE.openExternal('https://github.com/Viswabala1/peek-releases/releases/latest');closeBubble()},1],['Later',closeBubble]];
+    return[head('star','A lighter Peek is out')+'<p>Same cat, about 15 times smaller, and it updates itself. Your diary moves over on its own the first time you open it. Quit this one first.</p>'+btns(L),b=>wireBtns(b,L)]},
   welcome:()=>{const L=[['Got it',closeBubble,1]];return['<div class="bt">Hi, I\'m '+esc(S.name)+'!</div><p>I\'ll peek in every '+S.every+' minutes. Click the cat in your menu bar for your diary and settings.</p>'+btns(L),b=>wireBtns(b,L)]},
   lunch:()=>{const L=[['Going to eat',()=>{swapBubble('<div class="bt">Bring me a crumb.</div><p>Enjoy your lunch. I\'ll keep the screen warm.</p>',null);setTimeout(closeBubble,1500)},1],['In 15 min',()=>{closeBubble()}]];
     return[head('star','Lunch o\'clock?')+'<p>It\'s '+S.lunch+'. Step away and eat something, the work will wait.</p>'+btns(L),b=>wireBtns(b,L)]},
@@ -767,7 +769,7 @@ const CHECK={
 /* ---------- stretch break dance: side shuffle ---------- */
 const BREAK_BPM=116;let danceT=null,danceAudio=null,danceFade=null,danceBeat0=0;
 function musicOn(){return S.music!==false}
-function musicSrc(){return NATIVE&&S.musicName?'peek://music/track?v='+(S.musicV||0):'break-music.mp3'}
+function musicSrc(){if(NATIVE&&S.musicName){if(NATIVE.musicUrl){const u=NATIVE.musicUrl(S.musicV);if(u)return u}return'peek://music/track?v='+(S.musicV||0)}return'break-music.mp3'}
 function resetMusic(){if(danceAudio){try{danceAudio.pause()}catch(e){}}danceAudio=null}
 function alertLine(t){const m=document.getElementById('kstat');if(m)m.textContent=t}
 function startMusic(force){if(!musicOn()&&!force)return;try{if(!danceAudio||danceAudio.srcKey!==musicSrc()){resetMusic();danceAudio=new Audio(musicSrc());danceAudio.srcKey=musicSrc();danceAudio.loop=true;danceAudio.onerror=()=>{danceAudio.dead=true}}
@@ -830,7 +832,7 @@ async function sleepNow(){if(asleep)return;D.nightNext=0;D.sleptAt=Date.now();sa
   const a=cat.sit;if(a){clearFace(a);await a.to('y',-a.h-20,500,p=>p*p)}asleep=true;cat.busy=false;closePanel();if(NATIVE)NATIVE.sleepMode(true)}
 function wakeUp(){if(!asleep)return;asleep=false;if(NATIVE)NATIVE.sleepMode(false);nextAt=Date.now()+S.every*6e4;schedule();setTimeout(()=>{ensureActors();const a=cat.sit;if(!a.x)a.x=W()-Math.max(a.w*.62,W()*.07);settleLurk();greet()},800)}
 /* called when Peek starts and every time the laptop wakes or unlocks */
-function greet(){if(!S.onboarded||ob||asleep)return;const k=today();D.gm=D.gm||{};
+function greet(){if(!S.onboarded||ob||asleep)return;if(NATIVE&&!NATIVE.tauri&&!D.toldNew&&!isNight()){D.toldNew=1;save();checkIn('newapp',{force:true});return}const k=today();D.gm=D.gm||{};
   if(isNight()){if(Date.now()>=(D.nightNext||0)){D.nightNext=Date.now()+60*6e4;save();checkIn('night',{force:true})}return}
   if(nowMin()<720&&!D.gm[k]){D.gm[k]=1;D.hi=D.hi||{};D.hi[k]=1;save();checkIn('morning',{force:true})}}
 const nightOver=()=>!isNight()&&Date.now()-(D.sleptAt||0)>3*3600e3;
@@ -1084,7 +1086,10 @@ async function initNative(){const P=NATIVE;
   try{WB=await P.bounds()}catch(e){}P.onBounds(b=>WB=b);
   const setIg=v=>{if(v!==NIG){NIG=v;P.ignore(v)}};setIg(true);
   addEventListener('mousemove',e=>{const t=e.target;setIg(!(t&&t.closest&&t.closest('.bub.on,.panel.on,.lurkhit,.sheet,.ob')))});
-  setInterval(async()=>{try{const p=await P.cursor();mouse=[p.x-WB.x,p.y-WB.y]}catch(e){}},120);
+  let polls=0;setInterval(async()=>{try{const p=await P.cursor();mouse=[p.x-WB.x,p.y-WB.y];
+    if(P.pollsCursor){const el=mouse[1]>=0&&mouse[0]>=0?document.elementFromPoint(mouse[0],mouse[1]):null;setIg(!(el&&el.closest&&el.closest('.bub.on,.panel.on,.lurkhit,.sheet,.ob')));if(++polls%40===0){try{WB=await P.bounds()}catch(e){}}}}catch(e){}},P.pollsCursor?60:120);
+  /* no sleep/wake events in this shell: a long gap between timer ticks means the laptop was asleep */
+  if(P.noPowerEvents){let lastTick=Date.now();setInterval(()=>{const now=Date.now();if(now-lastTick>90e3){onWake(false);if(P.checkUpdate)P.checkUpdate()}lastTick=now},15e3)}
   if(P.musicInfo)P.musicInfo().then(m=>{S.musicName=m?m.name:'';S.musicV=m?m.v:0;save()});
   if(S.shortcut&&S.shortcut!=='Alt+Shift+Space')P.setShortcut(S.shortcut);if(S.dashKey&&S.dashKey!=='Alt+Shift+P'&&P.setDashKey)P.setDashKey(S.dashKey).then(ok=>{if(!ok){S.shortcut='Alt+Shift+Space';save()}});loadTheme();
   P.onCmd(c=>{if(['today','diary','settings'].includes(c)){NIG=false;openPanel(c)}else if(c==='quick'){NIG=false;quickCapture()}else if(c==='pause')document.getElementById('pause').click();else if(c==='kitten')kittenVisit();else if(c==='update-ready')applyWhenIdle();else if(c==='wake')onWake(false);else if(c==='wake-force')onWake(true);else checkIn(c,{force:true})});
