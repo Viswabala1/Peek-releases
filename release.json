@@ -1,1 +1,5 @@
-{ "ref": "main", "note": "Change ref (a commit or branch of Viswabala1/Peek) to start a new build." }
+{
+  "ref": "f8c6ffb555b0839e55506d019946402f85743ebc",
+  "version": "0.6.0",
+  "note": "Change ref (a commit or branch of Viswabala1/Peek) to start a new build."
+}
